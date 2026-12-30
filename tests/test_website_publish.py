@@ -20,7 +20,7 @@ class WebsitePublicationTests(unittest.TestCase):
         self.production = {
             "canonical_commit": self.head,
             "canonical_content_digest": self.digest,
-            "deployment_url": "https://current.cicder.pages.dev",
+            "publication_id": "123.1",
         }
         self.addCleanup(patch.stopall)
         self.enterContext(redirect_stdout(io.StringIO()))
@@ -28,15 +28,15 @@ class WebsitePublicationTests(unittest.TestCase):
         patch.object(publish_website, "fingerprint", return_value=self.digest).start()
         patch.object(publish_website.subprocess, "run", return_value=SimpleNamespace(returncode=0)).start()
         patch.object(publish_website, "sleep").start()
-        patch.dict(publish_website.os.environ, {"CICDER_FORCE_REBUILD": "false"}).start()
+        patch.dict(publish_website.os.environ, {"CICDER_FORCE_REBUILD": "false", "CICDER_WEBSITE_DISPATCH_TOKEN": "fixture"}).start()
 
-    def test_synchronized_production_does_not_invoke_hook(self):
+    def test_synchronized_production_does_not_dispatch(self):
         with patch.object(publish_website, "metadata", return_value=self.production), \
                 patch.object(publish_website, "request_deployment") as hook:
             publish_website.main()
         hook.assert_not_called()
 
-    def test_stale_production_invokes_hook_and_checks_metadata(self):
+    def test_stale_production_dispatches_and_checks_metadata(self):
         with patch.object(publish_website, "metadata", side_effect=[{}, self.production]) as read, \
                 patch.object(publish_website, "request_deployment") as hook:
             publish_website.main()
@@ -44,7 +44,7 @@ class WebsitePublicationTests(unittest.TestCase):
         self.assertEqual(read.call_count, 2)
 
     def test_manual_rebuild_waits_for_a_new_deployment(self):
-        refreshed = {**self.production, "deployment_url": "https://next.cicder.pages.dev"}
+        refreshed = {**self.production, "publication_id": "124.1"}
         with patch.dict(publish_website.os.environ, {"CICDER_FORCE_REBUILD": "true"}), \
                 patch.object(publish_website, "metadata", side_effect=[self.production, self.production, refreshed]) as read, \
                 patch.object(publish_website, "request_deployment") as hook:
@@ -59,13 +59,20 @@ class WebsitePublicationTests(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "did not converge"):
                 publish_website.main()
 
-    def test_hook_failure_redacts_the_url(self):
-        url = "https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/test-fixture"
-        with patch.dict(publish_website.os.environ, {"CICDER_PAGES_DEPLOY_HOOK": url}), \
-                patch.object(publish_website.HTTP, "open", side_effect=HTTPError(url, 503, "failed", {}, None)):
+    def test_dispatch_failure_redacts_authentication(self):
+        token = "test-fixture"
+        error = HTTPError(publish_website.DISPATCH, 503, "failed", {}, None)
+        with patch.object(publish_website.HTTP, "open", side_effect=error):
             with self.assertRaisesRegex(SystemExit, "HTTP 503") as failure:
-                publish_website.request_deployment()
-        self.assertNotIn(url, str(failure.exception))
+                publish_website.request_deployment(token, False)
+        self.assertNotIn(token, str(failure.exception))
+
+    def test_scheduled_website_reconciliation_remains_available_without_dispatch_token(self):
+        with patch.dict(publish_website.os.environ, {"CICDER_WEBSITE_DISPATCH_TOKEN": ""}), \
+                patch.object(publish_website, "metadata", return_value={}), \
+                patch.object(publish_website, "request_deployment") as dispatch:
+            publish_website.main()
+        dispatch.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 METADATA = "https://cicder.org/api/v1/metadata.json"
+DISPATCH = "https://api.github.com/repos/cicder/website/actions/workflows/publish.yml/dispatches"
 PUBLIC_PATHS = (
     "exposures", "schema", "policies", "CONTRIBUTING.md", "GOVERNANCE.md",
     "SECURITY.md", "LICENSE",
@@ -60,24 +61,25 @@ def matches(details, head, digest):
     return known and fingerprint(revision) == digest
 
 
-def request_deployment():
-    hook = os.environ.get("CICDER_PAGES_DEPLOY_HOOK", "")
-    if not re.fullmatch(r"https://api\.cloudflare\.com/client/v4/pages/webhooks/deploy_hooks/[a-zA-Z0-9_-]+", hook):
-        raise SystemExit("Set the CICDER_PAGES_DEPLOY_HOOK secret to the production Pages Deploy Hook")
+def request_deployment(token, forced):
+    request = Request(
+        DISPATCH,
+        method="POST",
+        data=json.dumps({"ref": "main", "inputs": {"force": str(forced).lower()}}).encode(),
+        headers={
+            "Accept": "application/vnd.github+json",
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+    )
     try:
-        with HTTP.open(Request(hook, data=b"", method="POST"), timeout=30) as reply:
-            response = json.load(reply)
+        with HTTP.open(request, timeout=30) as reply:
+            print(f"Website workflow dispatch accepted (HTTP {reply.status})", flush=True)
     except HTTPError as error:
-        raise SystemExit(f"Pages hook returned HTTP {error.code}; check the deployment log before retrying") from None
-    except (URLError, ValueError, TimeoutError) as error:
-        raise SystemExit(f"Pages hook request failed ({type(error).__name__}); check Pages before retrying") from None
-    if not isinstance(response, dict) or not response.get("success"):
-        raise SystemExit("Pages rejected the deploy hook. Check the Cloudflare deployment log.")
-    result = response.get("result")
-    deployment = result.get("id") if isinstance(result, dict) else None
-    if not isinstance(deployment, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", deployment):
-        raise SystemExit("Pages did not return a deployment request ID")
-    print(f"Accepted Pages deployment request {deployment}", flush=True)
+        raise SystemExit(f"Website workflow dispatch failed with HTTP {error.code}") from None
+    except (URLError, TimeoutError) as error:
+        raise SystemExit(f"Website workflow dispatch failed ({type(error).__name__})") from None
 
 
 def main():
@@ -88,8 +90,15 @@ def main():
     if matches(previous, head, digest) and not forced:
         print(f"Public content already matches canonical main ({head})")
         return
+    token = os.environ.get("CICDER_WEBSITE_DISPATCH_TOKEN")
+    if not token:
+        message = "CICDER_WEBSITE_DISPATCH_TOKEN is unset. Website reconciliation runs independently."
+        if forced:
+            raise SystemExit(message)
+        print(f"::notice::{message}")
+        return
     print(f"Requesting production publication of public content at {head}", flush=True)
-    request_deployment()
+    request_deployment(token, forced)
 
     deadline = monotonic() + 24 * 60
     while monotonic() < deadline:
@@ -97,13 +106,13 @@ def main():
         deployed = metadata()
         head = latest()
         digest = fingerprint(head)
-        old_deployment = previous.get("deployment_url")
-        new_deployment = deployed.get("deployment_url")
+        old_deployment = previous.get("publication_id")
+        new_deployment = deployed.get("publication_id")
         advanced = not forced or (new_deployment and new_deployment != old_deployment)
         if advanced and matches(deployed, head, digest):
-            print(f"Verified public deployment of canonical revision {deployed['canonical_commit']} at {new_deployment}")
+            print(f"Verified public deployment of canonical revision {deployed['canonical_commit']} in website publication {new_deployment}")
             return
-    raise SystemExit("Production metadata did not converge. Inspect the Pages build log and rerun publication.")
+    raise SystemExit("Production metadata did not converge. Inspect the website Actions run and rerun reconciliation.")
 
 
 if __name__ == "__main__":

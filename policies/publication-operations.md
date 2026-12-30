@@ -37,3 +37,5 @@ Publish schema compatibility changes under a new version and preserve validation
 ## Public website
 
 CICDER's static public website at [cicder.org](https://cicder.org) is built from the separate [website repository](https://github.com/cicder/website). Registry changes reach the site after merging into `main`. The website publishes a validated public projection, keeps withdrawn identifiers addressable, and exposes its source revision in [build metadata](https://cicder.org/api/v1/metadata.json). The registry repository remains the source of truth.
+
+The website publishes verified static assets through its own GitHub Actions workflow and Wrangler Direct Upload. With a website-only Actions dispatch credential configured, relevant canonical merges can request immediate publication. The website also reconciles independently on a schedule. The registry workflow does not hold Cloudflare credentials.

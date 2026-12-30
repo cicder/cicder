@@ -36,8 +36,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Request and verify the Pages deployment
+      - name: Request website publication and verify deployed metadata
         run: python3 scripts/publish_website.py
         env:
-          CICDER_PAGES_DEPLOY_HOOK: ${{ secrets.CICDER_PAGES_DEPLOY_HOOK }}
+          CICDER_WEBSITE_DISPATCH_TOKEN: ${{ secrets.CICDER_WEBSITE_DISPATCH_TOKEN }}
           CICDER_FORCE_REBUILD: ${{ inputs.force || false }}
