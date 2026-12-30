@@ -6,7 +6,7 @@ import os
 import re
 import subprocess
 from time import monotonic, sleep
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
@@ -67,12 +67,15 @@ def request_deployment():
     try:
         with HTTP.open(Request(hook, data=b"", method="POST"), timeout=30) as reply:
             response = json.load(reply)
+    except HTTPError as error:
+        raise SystemExit(f"Pages hook returned HTTP {error.code}; check the deployment log before retrying") from None
     except (URLError, ValueError, TimeoutError) as error:
         raise SystemExit(f"Pages hook request failed ({type(error).__name__}); check Pages before retrying") from None
-    if not response.get("success"):
+    if not isinstance(response, dict) or not response.get("success"):
         raise SystemExit("Pages rejected the deploy hook. Check the Cloudflare deployment log.")
-    deployment = response.get("result", {}).get("id", "")
-    if not re.fullmatch(r"[a-zA-Z0-9_-]+", deployment):
+    result = response.get("result")
+    deployment = result.get("id") if isinstance(result, dict) else None
+    if not isinstance(deployment, str) or not re.fullmatch(r"[a-zA-Z0-9_-]+", deployment):
         raise SystemExit("Pages did not return a deployment request ID")
     print(f"Accepted Pages deployment request {deployment}", flush=True)
 
