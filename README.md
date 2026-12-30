@@ -8,9 +8,16 @@ A **potential exposure** is a plausible weakness awaiting verification. A **veri
 - [Read the record schema](schema/exposure.schema.json), [taxonomy](schema/taxonomy.md), [governance](GOVERNANCE.md), and [assignment policy](policies/assignment.md).
 - [Configure publication and releases](policies/publication-operations.md).
 
-## Availability
+## Published exposures
 
-The registry starts empty. Maintainers must complete the publication setup before accepting exposure PRs.
+Browse the [exposure records](exposures/) by year. The first records were published on December 30, 2026.
+
+| CICDER ID | Affected repository |
+| --- | --- |
+| [CICDER-2026-0001](exposures/2026/CICDER-2026-0001.json) | [dknowles2/pydrawise](https://github.com/dknowles2/pydrawise) |
+| [CICDER-2026-0002](exposures/2026/CICDER-2026-0002.json) | [dknowles2/pyschlage](https://github.com/dknowles2/pyschlage) |
+
+Each record links to its evidence and remediation. For a reproducible copy, use a Git commit permalink. Hosted registry snapshots will be listed in [GitHub Releases](https://github.com/cicder/cicder/releases) when snapshot publishing is enabled.
 
 ## Licensing
 
