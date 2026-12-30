@@ -139,16 +139,35 @@ def require_proposal_ci(api, source, head):
     raise Invalid("the exact source commit needs a successful proposal CI check")
 
 
-def finalization(api, base, source, head, pending, approved, day):
+def source_authorization(api, source, head, editors, actor, run_id):
+    """Bind the editorial decision to the exact source SHA supplied at dispatch."""
+    if len(editors) == 1:
+        if actor.casefold() not in editors or not re.fullmatch(r"[1-9][0-9]*", run_id):
+            raise Invalid("single-editor publication requires an authorized GitHub dispatch")
+        return {
+            "id": run_id, "by": actor,
+            "url": f"https://github.com/{api.repository}/actions/runs/{run_id}",
+        }
+
+    approved = review(api, source, head, editors)
+    if not approved:
+        raise Invalid("an authorized editor must approve this exact source commit")
+    return {
+        "id": str(approved["id"]), "by": approved["user"]["login"],
+        "url": f"https://github.com/{api.repository}/pull/{source['number']}#pullrequestreview-{approved['id']}",
+    }
+
+
+def finalization(api, base, source, head, pending, authorization, day):
     number = source["number"]
-    review_id = approved["id"]
-    branch = f"publication/{number}/{base}/{head}/{day}/{review_id}"
+    authorization_id = authorization["id"]
+    branch = f"publication/{number}/{base}/{head}/{day}/{authorization_id}"
     web = f"https://github.com/{api.repository}"
     provenance = {
         "submission": f"{web}/pull/{number}",
         "submission_commit": head,
-        "approved_by": approved["user"]["login"],
-        "review_url": f"{web}/pull/{number}#pullrequestreview-{approved['id']}",
+        "approved_by": authorization["by"],
+        "review_url": authorization["url"],
         "finalization": f"{web}/tree/{branch}",
     }
     raw = tree_records(base)
@@ -189,7 +208,7 @@ def finalization(api, base, source, head, pending, approved, day):
         prs = [api.request("/pulls", "POST", {
             "base": "main", "head": branch, "title": f"Publish CICDER contribution #{number}",
             "body": (f"Finalizes contribution #{number} at `{head}`. "
-                     f"Source review by @{provenance['approved_by']}.\n\n"
+                     f"Editorial authorization by @{provenance['approved_by']}: {provenance['review_url']}.\n\n"
                      "Review the generated records and approve this exact commit."),
         })]
     pr, = prs
@@ -267,23 +286,25 @@ def publish(api, args, editors, app_slug):
         wait_and_merge(api, source, args.head, base, editors, args.wait, lambda: None)
         return
 
-    approved = review(api, source, args.head, editors)
-    if not approved:
-        raise Invalid("an authorized editor must approve this exact source commit")
+    actor = os.environ["GITHUB_ACTOR"]
+    run_id = os.environ["GITHUB_RUN_ID"]
+    authorization = source_authorization(api, source, args.head, editors, actor, run_id)
+    print(f"Source PR #{args.pr} at {args.head} authorized by {authorization['by']} "
+          f"via {authorization['url']}", flush=True)
     require_proposal_ci(api, source, args.head)
     pending = source_changes(base, args.head)
     day = utc_date()
-    pr, final = finalization(api, base, source, args.head, pending, approved, day)
+    pr, final = finalization(api, base, source, args.head, pending, authorization, day)
     if pr["user"]["login"] != f"{app_slug}[bot]":
         raise Invalid("finalization PR was not opened by the registry app")
 
     def guard():
         latest = api.request(path)
-        exact_review = review(api, latest, args.head, editors)
         if (utc_date() != day or latest["state"] != "open" or latest["draft"]
-                or latest["head"]["sha"] != args.head or not exact_review
-                or exact_review["id"] != approved["id"]):
-            raise Invalid("publication date, source commit, or original approval changed; redispatch")
+                or latest["base"]["ref"] != "main" or latest["head"]["sha"] != args.head):
+            raise Invalid("publication date or source PR changed; redispatch")
+        if source_authorization(api, latest, args.head, editors, actor, run_id) != authorization:
+            raise Invalid("original editorial authorization changed; redispatch")
 
     wait_and_merge(api, pr, final, base, editors, args.wait, guard)
 
