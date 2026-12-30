@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0.0",
+  "id": "CICDER-PENDING",
+  "status": "pending",
+  "summary": "pyschlage Dependabot auto-merge workflow trusted the triggering actor without checking PR origin",
+  "description": "The GitHub Actions auto-merge job ran on pull_request_target with write access to contents and pull requests. It treated a Dependabot triggering actor as sufficient authorization, without checking that Dependabot authored the pull request or that the source branch belonged to the target repository. A fork-originated pull request could therefore be handled by the job as a trusted dependency update.",
+  "affected": [
+    {
+      "repository": "https://github.com/dknowles2/pyschlage",
+      "platform": "GitHub Actions",
+      "workflow": ".github/workflows/auto-merge.yml",
+      "component": "automerge job"
+    }
+  ],
+  "classifications": {
+    "cwe": [
+      "CWE-863"
+    ],
+    "owasp_cicd": [
+      "CICD-SEC-1",
+      "CICD-SEC-5"
+    ]
+  },
+  "categories": [
+    "identity-and-access",
+    "pipeline-execution"
+  ],
+  "severity": {
+    "rating": "high"
+  },
+  "impact": "The research demonstrated that a fork-originated pull request could enter the privileged auto-merge path, allowing unauthorized changes to reach main without maintainer approval when applicable merge requirements were satisfied. The demonstration does not establish a compromise of the upstream repository.",
+  "security_boundaries": [
+    "Untrusted fork pull requests to privileged target-repository automation",
+    "Approval boundary for changes to the default branch"
+  ],
+  "downstream_exposure": "The release-drafting workflow runs after updates to main and on a schedule. An unauthorized merge could affect a release draft. If a maintainer subsequently approved a release built from altered source, PyPI consumers could receive that code. The evidence does not establish a malicious release or downstream compromise.",
+  "validation": {
+    "status": "verified",
+    "methodology": "Controlled proof of concept for the actor-only authorization check, followed by source review of the public pre-fix workflow and the merged remediation.",
+    "evidence_summary": "The controlled test demonstrated that a Dependabot-originated event could satisfy the actor check on a fork-originated pull request. The public pre-fix workflow confirms that the job checked only the actor. The merged fix confirms that the job now also checks the pull request author and source repository."
+  },
+  "remediation": {
+    "status": "fixed",
+    "description": "The merged workflow change retained the Dependabot actor check and also requires Dependabot to be the pull request author and the head repository to match the target repository."
+  },
+  "references": [
+    {
+      "type": "pull_request",
+      "url": "https://github.com/dknowles2/pyschlage/pull/757",
+      "description": "Merged remediation pull request."
+    },
+    {
+      "type": "commit",
+      "url": "https://github.com/dknowles2/pyschlage/commit/cb9aaa8bdc2c27920b93fc80be077dccfd1388e8",
+      "description": "Remediation commit on the default branch."
+    },
+    {
+      "type": "evidence",
+      "url": "https://github.com/dknowles2/pyschlage/blob/5cd21e4904ea5a94e3a58b55c8e0e1d128bf737c/.github/workflows/auto-merge.yml",
+      "description": "Public pre-fix workflow at the parent of the remediation commit."
+    }
+  ],
+  "timeline": [
+    {
+      "date": "2026-12-29",
+      "event": "discovered"
+    },
+    {
+      "date": "2026-12-29",
+      "event": "fixed"
+    }
+  ],
+  "credits": [
+    {
+      "name": "Shriyans Sudhi",
+      "type": "person",
+      "role": "discoverer",
+      "url": "https://ss0x00.com"
+    },
+    {
+      "name": "Espyal",
+      "type": "tool",
+      "role": "discovery",
+      "url": "https://espyal.com"
+    }
+  ]
+}
