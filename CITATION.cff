@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: Please cite the CICDER registry.
+title: CI/CD Exposure Registry
+abstract: An independent, open registry of verified CI/CD security exposures.
+type: dataset
+authors:
+  - name: CICDER contributors
+license: CC-BY-4.0
+repository-code: https://github.com/cicder/cicder
