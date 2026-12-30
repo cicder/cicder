@@ -137,11 +137,14 @@ class PublicationIntegrationTests(unittest.TestCase):
                 git("commit", "--quiet", "-m", "Propose synthetic record")
                 head = git("rev-parse", "HEAD").decode().strip()
                 api = SimulatedGitHub(base, head, root)
-                args = SimpleNamespace(pr=1, head=head, kind="submission", wait=0)
+                args = SimpleNamespace(pr=1, head=head, kind="submission", wait=1)
                 with patch.dict(os.environ, GITHUB_SHA=base, GITHUB_ACTOR="editor", GITHUB_RUN_ID="37"), \
                         patch("publish.utc_date", return_value=date(2026, 12, 31)):
-                    with self.assertRaisesRegex(Invalid, "merge window expired"):
-                        publish(api, args, {"editor"}, "publisher")
+                    with patch("publish.time.monotonic", side_effect=[0, 0, 2]), \
+                            patch("publish.time.sleep") as waited:
+                        with self.assertRaisesRegex(Invalid, "merge window expired"):
+                            publish(api, args, {"editor"}, "publisher")
+                        waited.assert_called_once()
                     self.assertEqual(api.merges, 0)
                     self.assertEqual(tree_records(api.base), {})
                     self.assertEqual(len(api.refs), 1)
