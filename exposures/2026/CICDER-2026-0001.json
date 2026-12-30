@@ -1,0 +1,97 @@
+{
+  "affected": [
+    {
+      "component": "automerge job",
+      "platform": "GitHub Actions",
+      "repository": "https://github.com/dknowles2/pydrawise",
+      "workflow": ".github/workflows/auto-merge.yml"
+    }
+  ],
+  "categories": [
+    "identity-and-access",
+    "pipeline-execution"
+  ],
+  "classifications": {
+    "cwe": [
+      "CWE-863"
+    ],
+    "owasp_cicd": [
+      "CICD-SEC-1",
+      "CICD-SEC-5"
+    ]
+  },
+  "credits": [
+    {
+      "name": "Shriyans Sudhi",
+      "role": "discoverer",
+      "type": "person",
+      "url": "https://ss0x00.com"
+    },
+    {
+      "name": "Espyal",
+      "role": "discovery",
+      "type": "tool",
+      "url": "https://espyal.com"
+    }
+  ],
+  "description": "The GitHub Actions auto-merge job ran on pull_request_target with write access to contents and pull requests. It treated a Dependabot triggering actor as sufficient authorization, without checking that Dependabot authored the pull request or that the source branch belonged to the target repository. A fork-originated pull request could therefore be handled by the job as a trusted dependency update.",
+  "downstream_exposure": "The scheduled release-drafting workflow executes a Python helper from the repository and has permission to write repository contents. An unauthorized merge could alter that helper and affect release drafting. A subsequent PyPI release built from altered source could expose downstream consumers. The evidence does not establish a malicious release or downstream compromise.",
+  "id": "CICDER-2026-0001",
+  "impact": "The research demonstrated that a fork-originated pull request could enter the privileged auto-merge path, allowing unauthorized changes to reach main without maintainer approval when applicable merge requirements were satisfied. The demonstration does not establish a compromise of the upstream repository.",
+  "modified_date": "2026-12-30",
+  "provenance": {
+    "approved_by": "shriyanss",
+    "finalization": "https://github.com/cicder/cicder/tree/publication/3/1a22fd727ab5ba2d8f055217eef5d8bdc9846b03/e46a7265867db412858f06a811ea5e9a289c5eb7/2026-12-30/52693339947",
+    "review_url": "https://github.com/cicder/cicder/actions/runs/52693339947",
+    "submission": "https://github.com/cicder/cicder/pull/3",
+    "submission_commit": "e46a7265867db412858f06a811ea5e9a289c5eb7",
+    "submission_path": "exposures/2026/CICDER-PENDING-a6a00986-9c91-40d2-a272-f693310f9f95.json"
+  },
+  "published_date": "2026-12-30",
+  "references": [
+    {
+      "description": "Merged remediation pull request.",
+      "type": "pull_request",
+      "url": "https://github.com/dknowles2/pydrawise/pull/642"
+    },
+    {
+      "description": "Remediation commit on the default branch.",
+      "type": "commit",
+      "url": "https://github.com/dknowles2/pydrawise/commit/1324bda98d4b0d27fe8d210d2a0f4a4435475e49"
+    },
+    {
+      "description": "Public pre-fix workflow at the parent of the remediation commit.",
+      "type": "evidence",
+      "url": "https://github.com/dknowles2/pydrawise/blob/527493ee287c708966cca3bf282d393ffe5b2374/.github/workflows/auto-merge.yml"
+    }
+  ],
+  "remediation": {
+    "description": "The merged workflow change retained the Dependabot actor check and also requires Dependabot to be the pull request author and the head repository to match the target repository.",
+    "status": "fixed"
+  },
+  "schema_version": "1.0.0",
+  "security_boundaries": [
+    "Untrusted fork pull requests to privileged target-repository automation",
+    "Approval boundary for changes to the default branch"
+  ],
+  "severity": {
+    "rating": "high"
+  },
+  "status": "published",
+  "summary": "pydrawise Dependabot auto-merge workflow trusted the triggering actor without checking PR origin",
+  "timeline": [
+    {
+      "date": "2026-12-29",
+      "event": "discovered"
+    },
+    {
+      "date": "2026-12-29",
+      "event": "fixed"
+    }
+  ],
+  "validation": {
+    "evidence_summary": "The controlled test demonstrated that a Dependabot-originated event could satisfy the actor check on a fork-originated pull request. The public pre-fix workflow confirms that the job checked only the actor. The merged fix confirms that the job now also checks the pull request author and source repository.",
+    "methodology": "Controlled proof of concept for the actor-only authorization check, followed by source review of the public pre-fix workflow and the merged remediation.",
+    "status": "verified"
+  }
+}
