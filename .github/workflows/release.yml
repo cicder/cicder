@@ -1,0 +1,36 @@
+name: Release registry snapshot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: cicder-registry-snapshot
+  cancel-in-progress: false
+jobs:
+  snapshot:
+    if: github.ref == 'refs/heads/main' && vars.CICDER_RELEASE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: registry-release
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install validator dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cicder-venv"
+          "$RUNNER_TEMP/cicder-venv/bin/python" -m pip install --no-deps -r requirements.txt
+          echo "$RUNNER_TEMP/cicder-venv/bin" >> "$GITHUB_PATH"
+      - run: python3 -m unittest discover -s tests -v
+      - uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        id: release
+        with:
+          app-id: ${{ vars.CICDER_RELEASE_APP_ID }}
+          private-key: ${{ secrets.CICDER_RELEASE_APP_PRIVATE_KEY }}
+          permission-administration: read
+          permission-contents: write
+      - run: python3 scripts/release.py
+        env:
+          GH_TOKEN: ${{ steps.release.outputs.token }}

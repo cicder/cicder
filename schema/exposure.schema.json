@@ -11,7 +11,15 @@
     "summary",
     "description",
     "credits",
-    "validation"
+    "validation",
+    "affected",
+    "categories",
+    "security_boundaries",
+    "severity",
+    "impact",
+    "remediation",
+    "references",
+    "timeline"
   ],
   "properties": {
     "schema_version": {
@@ -19,12 +27,11 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^(CICDER-PENDING|CICDER-20[0-9]{2}-[0-9]{4,})$"
+      "pattern": "^(?:CICDER-PENDING|CICDER-(?:202[6-9]|20[3-9][0-9]|2[1-9][0-9]{2}|[3-9][0-9]{3})-(?:[0-9]{4}|[1-9][0-9]{4,}))$"
     },
     "status": {
       "enum": [
         "pending",
-        "reserved",
         "published",
         "withdrawn"
       ]
@@ -80,6 +87,16 @@
             "type": "string",
             "format": "uri",
             "pattern": "^https?://"
+          }
+        }
+      },
+      "contains": {
+        "properties": {
+          "type": {
+            "enum": [
+              "person",
+              "organization"
+            ]
           }
         }
       }
@@ -141,7 +158,8 @@
           }
         },
         "minProperties": 1
-      }
+      },
+      "minItems": 1
     },
     "classifications": {
       "type": "object",
@@ -159,7 +177,7 @@
           "type": "array",
           "items": {
             "type": "string",
-            "minLength": 1
+            "pattern": "^CICD-SEC-(?:[1-9]|10)$"
           },
           "uniqueItems": true
         }
@@ -168,10 +186,19 @@
     "categories": {
       "type": "array",
       "items": {
-        "type": "string",
-        "minLength": 1
+        "enum": [
+          "identity-and-access",
+          "secrets",
+          "pipeline-execution",
+          "dependency-integrity",
+          "artifact-integrity",
+          "configuration",
+          "visibility",
+          "other"
+        ]
       },
-      "uniqueItems": true
+      "uniqueItems": true,
+      "minItems": 1
     },
     "security_boundaries": {
       "type": "array",
@@ -179,13 +206,15 @@
         "type": "string",
         "minLength": 1
       },
-      "uniqueItems": true
+      "uniqueItems": true,
+      "minItems": 1
     },
     "aliases": {
       "type": "array",
       "items": {
         "type": "string",
-        "minLength": 1
+        "minLength": 1,
+        "pattern": "^(?:CVE-[0-9]{4}-[0-9]{4,}|GHSA-[23456789cfghjmpqrvwx]{4}-[23456789cfghjmpqrvwx]{4}-[23456789cfghjmpqrvwx]{4}|(?!(?i:CVE|GHSA)[-:])[A-Za-z][A-Za-z0-9_.-]*:[A-Za-z0-9_.-]+)$"
       },
       "uniqueItems": true
     },
@@ -193,7 +222,8 @@
       "type": "array",
       "items": {
         "type": "string",
-        "minLength": 1
+        "minLength": 1,
+        "pattern": "^CICDER-(?:202[6-9]|20[3-9][0-9]|2[1-9][0-9]{2}|[3-9][0-9]{3})-(?:[0-9]{4}|[1-9][0-9]{4,})$"
       },
       "uniqueItems": true
     },
@@ -216,13 +246,22 @@
         },
         "cvss_vector": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "^CVSS:(?:3\\.[01]|4\\.0)(?:/[A-Z]{1,4}:[A-Za-z]+)+$"
         },
         "cvss_score": {
           "type": "number",
           "minimum": 0,
           "maximum": 10
         }
+      },
+      "dependentRequired": {
+        "cvss_vector": [
+          "cvss_score"
+        ],
+        "cvss_score": [
+          "cvss_vector"
+        ]
       }
     },
     "impact": {
@@ -234,8 +273,27 @@
       "minLength": 1
     },
     "confirmed_downstream_impact": {
-      "type": "string",
-      "minLength": 1
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description",
+        "evidence"
+      ],
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "format": "uri",
+            "pattern": "^https?://"
+          }
+        }
+      }
     },
     "remediation": {
       "type": "object",
@@ -290,7 +348,8 @@
             "minLength": 1
           }
         }
-      }
+      },
+      "minItems": 1
     },
     "timeline": {
       "type": "array",
@@ -319,13 +378,40 @@
       "properties": {
         "submission": {
           "type": "string",
-          "minLength": 1
+          "format": "uri",
+          "pattern": "^https://"
         },
-        "publication": {
+        "review_url": {
           "type": "string",
-          "minLength": 1
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "finalization": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://"
+        },
+        "submission_commit": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "submission_path": {
+          "type": "string",
+          "pattern": "^exposures/[0-9]{4}/CICDER-PENDING-[0-9a-f-]{36}\\.json$"
+        },
+        "approved_by": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9-]+$"
         }
-      }
+      },
+      "required": [
+        "submission",
+        "submission_commit",
+        "submission_path",
+        "approved_by",
+        "review_url",
+        "finalization"
+      ]
     },
     "withdrawal": {
       "type": "object",
@@ -364,7 +450,8 @@
             "minLength": 1
           }
         }
-      }
+      },
+      "minItems": 1
     }
   },
   "allOf": [
@@ -384,14 +471,55 @@
           "id": {
             "const": "CICDER-PENDING"
           }
+        },
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "published_date"
+              ]
+            },
+            {
+              "required": [
+                "modified_date"
+              ]
+            },
+            {
+              "required": [
+                "provenance"
+              ]
+            },
+            {
+              "required": [
+                "withdrawal"
+              ]
+            },
+            {
+              "required": [
+                "corrections"
+              ]
+            }
+          ]
         }
       },
       "else": {
         "properties": {
           "id": {
-            "pattern": "^CICDER-20[0-9]{2}-[0-9]{4,}$"
+            "pattern": "^CICDER-(?:202[6-9]|20[3-9][0-9]|2[1-9][0-9]{2}|[3-9][0-9]{3})-(?:[0-9]{4}|[1-9][0-9]{4,})$"
+          },
+          "validation": {
+            "properties": {
+              "status": {
+                "const": "verified"
+              }
+            }
           }
-        }
+        },
+        "required": [
+          "published_date",
+          "modified_date",
+          "provenance"
+        ]
       }
     },
     {
@@ -409,6 +537,13 @@
         "required": [
           "withdrawal"
         ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "withdrawal"
+          ]
+        }
       }
     }
   ]

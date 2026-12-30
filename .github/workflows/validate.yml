@@ -1,15 +1,46 @@
-name: Validate scaffold
+name: Validate registry
 on:
-  push:
   pull_request:
+    branches: [main]
   merge_group:
+    types: [checks_requested]
+  push:
+    branches: [main]
 permissions:
   contents: read
+
 jobs:
-  scaffold:
+  proposal:
+    name: Check registry proposal
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - run: ./scripts/check-scaffold.sh
+      - name: Install validator dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cicder-venv"
+          "$RUNNER_TEMP/cicder-venv/bin/python" -m pip install --no-deps -r requirements.txt
+          echo "$RUNNER_TEMP/cicder-venv/bin" >> "$GITHUB_PATH"
+      - run: python3 scripts/ci.py proposal
+  gate:
+    name: Registry merge gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install validator dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cicder-venv"
+          "$RUNNER_TEMP/cicder-venv/bin/python" -m pip install --no-deps -r requirements.txt
+          echo "$RUNNER_TEMP/cicder-venv/bin" >> "$GITHUB_PATH"
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 scripts/ci.py gate
+        env:
+          APP_SLUG: ${{ vars.CICDER_APP_SLUG }}

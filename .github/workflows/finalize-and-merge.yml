@@ -1,0 +1,71 @@
+name: Finalize and merge
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+        type: number
+      head:
+        description: Exact reviewed pull request head SHA
+        required: true
+        type: string
+      kind:
+        description: Publication or registry maintenance
+        type: choice
+        options: [submission, maintenance]
+        default: submission
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && vars.CICDER_PUBLICATION_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    concurrency:
+      group: cicder-main-publication
+      cancel-in-progress: false
+    environment: registry-publication
+    steps:
+      - name: Authorize both dispatch and retry actors
+        env:
+          CICDER_EDITORS: ${{ vars.CICDER_EDITORS }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        run: |
+          python3 - <<'PY'
+          import os
+          editors = set(os.environ["CICDER_EDITORS"].lower().split())
+          actors = {os.environ[key].lower() for key in ("GITHUB_ACTOR", "TRIGGERING_ACTOR")}
+          if not actors <= editors:
+              raise SystemExit("Publication actor is outside the configured allowlist")
+          PY
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install validator dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cicder-venv"
+          "$RUNNER_TEMP/cicder-venv/bin/python" -m pip install --no-deps -r requirements.txt
+          echo "$RUNNER_TEMP/cicder-venv/bin" >> "$GITHUB_PATH"
+      - uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        id: app
+        with:
+          app-id: ${{ vars.CICDER_APP_ID }}
+          private-key: ${{ secrets.CICDER_APP_PRIVATE_KEY }}
+          permission-administration: read
+          permission-actions: read
+          permission-contents: write
+          permission-pull-requests: write
+      - run: python3 scripts/publish.py --pr "$PR" --head "$HEAD" --kind "$KIND"
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ vars.CICDER_APP_SLUG }}
+          CICDER_EDITORS: ${{ vars.CICDER_EDITORS }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          PR: ${{ inputs.pr }}
+          HEAD: ${{ inputs.head }}
+          KIND: ${{ inputs.kind }}

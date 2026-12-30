@@ -1,0 +1,14 @@
+name: Registry correction or feedback
+description: Suggest a correction to public information or a change to the registry.
+body:
+  - type: input
+    id: record
+    attributes:
+      label: CICDER identifier, if relevant
+  - type: textarea
+    id: details
+    attributes:
+      label: Change and supporting public evidence
+      description: Describe the change and include links to public sources. Keep unpublished vulnerability details private.
+    validations:
+      required: true

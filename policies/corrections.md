@@ -1,3 +1,5 @@
 # Corrections, disputes and withdrawals
 
-Submit corrections with supporting evidence. Editors review disputes impartially, retain a history of material corrections, and explain decisions. A record may be withdrawn when it is invalid, duplicated or otherwise unsuitable; retain its identifier and a reason so it is never reused. Correct a record without renumbering it. Distinguish potential downstream exposure from independently confirmed downstream impact.
+Open a correction PR or feedback issue with the CICDER identifier and supporting public evidence. Use the private reporting channel for sensitive evidence. An editor checks the evidence, seeks input from affected parties where appropriate, and explains the decision. An uninvolved editor should review a disputed decision where available.
+
+Preserve the record path, identifier, original publication date and provenance. Material changes, including changes to credits, append a dated correction and update `modified_date`. To withdraw a record, use `withdrawn` and give a dated public-safe reason. Keep the record and correction history, and link any canonical replacement as a related record. A withdrawal is permanent.
