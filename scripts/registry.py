@@ -18,8 +18,9 @@ PENDING = re.compile(
 )
 INLINE_MEDIA = re.compile(
     r"!\s*\[|<\s*(?:img|picture|video|audio|svg|iframe|object|embed)\b|"
-    r"data\s*:|(?:^|[^A-Za-z0-9+/])[A-Za-z0-9+/]{120,}={0,2}", re.I
+    r"data\s*:", re.I
 )
+BASE64_TEXT = re.compile(r"(?:^|[^A-Za-z0-9+/])[A-Za-z0-9+/]{120,}={0,2}")
 
 
 class Invalid(ValueError):
@@ -96,11 +97,16 @@ def check_record(path, value):
             ord(char) < 32 and char not in "\t\n\r" for char in text
         ):
             raise Invalid("blank text, control character, or embedded media")
-        if text.lower().startswith(("http://", "https://")):
+        is_url = text.lower().startswith(("http://", "https://")) and not any(
+            char.isspace() for char in text
+        )
+        if is_url:
             url = urlsplit(text)
             if not url.hostname or url.username or url.password or "\\" in text:
                 raise Invalid("invalid web URL")
             _ = url.port
+        elif BASE64_TEXT.search(text):
+            raise Invalid("possible embedded base64 media")
 
     identifier = value["id"]
     if identifier == "CICDER-PENDING":
