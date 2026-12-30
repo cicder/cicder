@@ -41,7 +41,12 @@ def latest():
 
 def metadata():
     try:
-        with HTTP.open(Request(METADATA, headers={"Cache-Control": "no-cache"}), timeout=15) as reply:
+        request = Request(METADATA, headers={
+            "Accept": "application/json",
+            "Cache-Control": "no-cache",
+            "User-Agent": "CICDER-Publisher/1.0",
+        })
+        with HTTP.open(request, timeout=15) as reply:
             details = json.load(reply)
             return details if isinstance(details, dict) else {}
     except (URLError, ValueError, TimeoutError):
