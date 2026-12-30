@@ -33,3 +33,9 @@ Tag verified default-branch commits with annotated tags in each applicable names
 - `registry/YYYY-MM-DD` for a snapshot of a fixed commit. Additional snapshots on the same UTC day use `.2`, `.3`, and so on.
 
 Publish schema compatibility changes under a new version and preserve validation support for published versions during migrations. Dispatch **Release registry snapshot** to build `registry.json` and `SHA256SUMS`, upload them to a draft, then publish the immutable release. Verify downloads with `sha256sum -c SHA256SUMS`. A retry uses the same draft or recognizes its completed release. Exposure statuses live in their records.
+
+## Public website
+
+CICDER's static public website at [cicder.org](https://cicder.org) is built from the separate [website repository](https://github.com/cicder/website). Registry changes reach the site after merging into `main`. The website publishes a validated public projection, keeps withdrawn identifiers addressable, and exposes its source revision in [build metadata](https://cicder.org/api/v1/metadata.json). The registry repository remains the source of truth.
+
+The website publishes verified static assets through its own GitHub Actions workflow and Wrangler Direct Upload. With a website-only Actions dispatch credential configured, relevant canonical merges can request immediate publication. The website also reconciles independently on a schedule. The registry workflow does not hold Cloudflare credentials.

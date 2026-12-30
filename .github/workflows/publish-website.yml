@@ -1,0 +1,43 @@
+name: Publish public registry website
+on:
+  push:
+    branches: [main]
+    paths:
+      - exposures/**
+      - schema/**
+      - policies/**
+      - CONTRIBUTING.md
+      - GOVERNANCE.md
+      - SECURITY.md
+      - LICENSE
+  schedule:
+    - cron: '43 5 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild the current public data to verify or recover publication
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cicder-pages-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.CICDER_WEBSITE_DAILY_RECONCILIATION == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Request website publication and verify deployed metadata
+        run: python3 scripts/publish_website.py
+        env:
+          CICDER_WEBSITE_DISPATCH_TOKEN: ${{ secrets.CICDER_WEBSITE_DISPATCH_TOKEN }}
+          CICDER_FORCE_REBUILD: ${{ inputs.force || false }}
